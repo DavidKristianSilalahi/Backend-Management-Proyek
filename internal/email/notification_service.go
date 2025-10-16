@@ -299,22 +299,18 @@ func (nes *NotificationEmailService) buildDigestMessage(notifications []*models.
 func (nes *NotificationEmailService) GetEmailPreferences(userID uuid.UUID) (*EmailPreference, error) {
 	var pref EmailPreference
 	var emailTypes []byte
-	var settings []byte
 
 	query := `
-		SELECT user_id, email_enabled, email_types, email_frequency, settings, last_email_sent
-		FROM notification_preferences 
+		SELECT user_id, is_enabled, notification_types, frequency
+		FROM email_preferences 
 		WHERE user_id = $1
 	`
 
-	var lastEmailSent sql.NullTime
 	err := nes.db.QueryRow(query, userID).Scan(
 		&pref.UserID,
 		&pref.EnableEmailNotifications,
 		&emailTypes,
 		&pref.EmailFrequency,
-		&settings,
-		&lastEmailSent,
 	)
 
 	if err == sql.ErrNoRows {
@@ -323,7 +319,7 @@ func (nes *NotificationEmailService) GetEmailPreferences(userID uuid.UUID) (*Ema
 			UserID:               userID,
 			EnableEmailNotifications: true,
 			EmailTypes:           []string{},
-			EmailFrequency:       "immediate",
+			EmailFrequency:       "IMMEDIATE",
 			Settings:             make(map[string]interface{}),
 		}, nil
 	}
@@ -339,14 +335,9 @@ func (nes *NotificationEmailService) GetEmailPreferences(userID uuid.UUID) (*Ema
 		}
 	}
 
-	if len(settings) > 0 {
-		if err := json.Unmarshal(settings, &pref.Settings); err != nil {
-			log.Printf("Failed to parse settings: %v", err)
-		}
-	}
-
-	if lastEmailSent.Valid {
-		pref.LastEmailSent = &lastEmailSent.Time
+	// Initialize settings if nil
+	if pref.Settings == nil {
+		pref.Settings = make(map[string]interface{})
 	}
 
 	return &pref, nil
@@ -354,35 +345,28 @@ func (nes *NotificationEmailService) GetEmailPreferences(userID uuid.UUID) (*Ema
 
 // UpdateEmailPreferences updates user email preferences
 func (nes *NotificationEmailService) UpdateEmailPreferences(pref *EmailPreference) error {
-	// Serialize JSON fields
-	emailTypesJSON, err := json.Marshal(pref.EmailTypes)
+	// Serialize notification types to JSON
+	notificationTypesJSON, err := json.Marshal(pref.EmailTypes)
 	if err != nil {
-		return fmt.Errorf("failed to marshal email types: %w", err)
-	}
-
-	settingsJSON, err := json.Marshal(pref.Settings)
-	if err != nil {
-		return fmt.Errorf("failed to marshal settings: %w", err)
+		return fmt.Errorf("failed to marshal notification types: %w", err)
 	}
 
 	query := `
-		INSERT INTO notification_preferences (
-			user_id, email_enabled, email_types, email_frequency, settings, updated_at
-		) VALUES ($1, $2, $3, $4, $5, NOW())
+		INSERT INTO email_preferences (
+			user_id, is_enabled, notification_types, frequency, updated_at
+		) VALUES ($1, $2, $3, $4, NOW())
 		ON CONFLICT (user_id) DO UPDATE SET
-			email_enabled = EXCLUDED.email_enabled,
-			email_types = EXCLUDED.email_types,
-			email_frequency = EXCLUDED.email_frequency,
-			settings = EXCLUDED.settings,
+			is_enabled = EXCLUDED.is_enabled,
+			notification_types = EXCLUDED.notification_types,
+			frequency = EXCLUDED.frequency,
 			updated_at = NOW()
 	`
 
 	_, err = nes.db.Exec(query,
 		pref.UserID,
 		pref.EnableEmailNotifications,
-		emailTypesJSON,
+		notificationTypesJSON,
 		pref.EmailFrequency,
-		settingsJSON,
 	)
 
 	if err != nil {

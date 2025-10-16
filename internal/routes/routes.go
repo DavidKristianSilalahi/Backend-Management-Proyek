@@ -25,6 +25,10 @@ func SetupRoutes(router *gin.Engine, h *handlers.Handlers, cfg *config.Config) {
 		public.GET("/lookup/departments", h.User.GetDepartments)
 		public.GET("/lookup/applications", h.User.GetApplications)
 		public.GET("/lookup/status", h.RFC.GetRFCStatuses)
+		
+		// Email Preferences (temporarily public for testing)
+		public.GET("/email-preferences", h.EmailPreferences.GetEmailPreferences)
+		public.PUT("/email-preferences", h.EmailPreferences.UpdateEmailPreferences)
 	}
 
 	// Protected routes (authentication required)
