@@ -1,0 +1,964 @@
+{
+	"info": {
+		"_postman_id": "management-proyek-bkn-api",
+		"name": "Management Proyek BKN - Complete API Collection",
+		"description": "Complete API collection for testing all four major systems:\n- Real-time Dashboard & Notifications\n- Automated Reporting\n- RFC Workflow Refinement\n- TTE Digital Signature Integration",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"auth": {
+		"type": "bearer",
+		"bearer": [
+			{
+				"key": "token",
+				"value": "{{auth_token}}",
+				"type": "string"
+			}
+		]
+	},
+	"variable": [
+		{
+			"key": "base_url",
+			"value": "http://localhost:8080",
+			"type": "string"
+		},
+		{
+			"key": "auth_token",
+			"value": "",
+			"type": "string"
+		}
+	],
+	"item": [
+		{
+			"name": "🔐 Authentication",
+			"item": [
+				{
+					"name": "Login",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 200) {",
+									"    const response = pm.response.json();",
+									"    if (response.success && response.data.token) {",
+									"        pm.collectionVariables.set('auth_token', response.data.token);",
+									"        console.log('Token saved:', response.data.token);",
+									"    }",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"username\": \"admin\",\n  \"password\": \"password123\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/public/auth/login",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "public", "auth", "login"]
+						}
+					}
+				},
+				{
+					"name": "Logout",
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "POST",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/public/auth/logout",
+							"host": ["{{base_url}}"],
+							"path": ["api", "v1", "public", "auth", "logout"]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "🔔 Real-time Dashboard & Notifications",
+			"item": [
+				{
+					"name": "Dashboard",
+					"item": [
+						{
+							"name": "Get Dashboard Stats",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{base_url}}/api/v1/dashboard/stats",
+									"host": ["{{base_url}}"],
+									"path": ["api", "v1", "dashboard", "stats"]
+								}
+							}
+						},
+						{
+							"name": "Get Recent RFCs",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{base_url}}/api/v1/dashboard/recent-rfcs",
+									"host": ["{{base_url}}"],
+									"path": ["api", "v1", "dashboard", "recent-rfcs"]
+								}
+							}
+						},
+						{
+							"name": "Get My Tasks",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{base_url}}/api/v1/dashboard/my-tasks",
+									"host": ["{{base_url}}"],
+									"path": ["api", "v1", "dashboard", "my-tasks"]
+								}
+							}
+						},
+						{
+							"name": "Get Real-time Stats",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{base_url}}/api/v1/realtime/stats",
+									"host": ["{{base_url}}"],
+									"path": ["api", "v1", "realtime", "stats"]
+								}
+							}
+						},
+						{
+							"name": "Get Online Users",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{base_url}}/api/v1/realtime/online-users",
+									"host": ["{{base_url}}"],
+									"path": ["api", "v1", "realtime", "online-users"]
+								}
+							}
+						}
+					]
+				},
+				{
+					"name": "Notifications",
+					"item": [
+						{
+							"name": "Get Notifications",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{base_url}}/api/v1/notifications?limit=20&offset=0",
+									"host": ["{{base_url}}"],
+									"path": ["api", "v1", "notifications"],
+									"query": [
+										{
+											"key": "limit",
+											"value": "20"
+										},
+										{
+											"key": "offset",
+											"value": "0"
+										}
+									]
+								}
+							}
+						},
+						{
+							"name": "Create Notification",
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"title\": \"New RFC Submitted\",\n  \"message\": \"RFC-2024-001 has been submitted for review\",\n  \"type\": \"RFC_SUBMITTED\",\n  \"recipient_id\": \"123e4567-e89b-12d3-a456-426614174000\",\n  \"metadata\": {\n    \"rfc_id\": \"rfc-uuid-here\",\n    \"priority\": \"HIGH\"\n  }\n}"
+								},
+								"url": {
+									"raw": "{{base_url}}/api/v1/notifications",
+									"host": ["{{base_url}}"],
+									"path": ["api", "v1", "notifications"]
+								}
+							}
+						},
+						{
+							"name": "Bulk Create Notifications",
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"title\": \"System Maintenance\",\n  \"message\": \"Scheduled maintenance on Sunday\",\n  \"type\": \"SYSTEM_MAINTENANCE\",\n  \"recipient_ids\": [\"123e4567-e89b-12d3-a456-426614174000\"],\n  \"metadata\": {\n    \"maintenance_date\": \"2024-01-15T02:00:00Z\"\n  }\n}"
+								},
+								"url": {
+									"raw": "{{base_url}}/api/v1/notifications/bulk",
+									"host": ["{{base_url}}"],
+									"path": ["api", "v1", "notifications", "bulk"]
+								}
+							}
+						},
+						{
+							"name": "Mark Notifications Read",
+							"request": {
+								"method": "PUT",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"notification_ids\": [\"123e4567-e89b-12d3-a456-426614174000\"]\n}"
+								},
+								"url": {
+									"raw": "{{base_url}}/api/v1/notifications/mark-read",
+									"host": ["{{base_url}}"],
+									"path": ["api", "v1", "notifications", "mark-read"]
+								}
+							}
+						},
+						{
+							"name": "Get Notification Stats",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{base_url}}/api/v1/notifications/stats",
+									"host": ["{{base_url}}"],
+									"path": ["api", "v1", "notifications", "stats"]
+								}
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "📊 Automated Reporting",
+			"item": [
+				{
+					"name": "Reports",
+					"item": [
+						{
+							"name": "List Reports",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{base_url}}/api/v1/reports?limit=20&offset=0",
+									"host": ["{{base_url}}"],
+									"path": ["api", "v1", "reports"],
+									"query": [
+										{
+											"key": "limit",
+											"value": "20"
+										},
+										{
+											"key": "offset",
+											"value": "0"
+										}
+									]
+								}
+							}
+						},
+						{
+							"name": "Create Report",
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"name\": \"Monthly RFC Summary\",\n  \"type\": \"RFC_SUMMARY\",\n  \"format\": \"PDF\",\n  \"parameters\": {\n    \"date_from\": \"2024-01-01\",\n    \"date_to\": \"2024-01-31\",\n    \"include_charts\": true,\n    \"group_by\": \"status\"\n  },\n  \"template_id\": \"123e4567-e89b-12d3-a456-426614174000\"\n}"
+								},
+								"url": {
+									"raw": "{{base_url}}/api/v1/reports",
+									"host": ["{{base_url}}"],
+									"path": ["api", "v1", "reports"]
+								}
+							}
+						},
+						{
+							"name": "Get Report Details",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{base_url}}/api/v1/reports/123e4567-e89b-12d3-a456-426614174000",
+									"host": ["{{base_url}}"],
+									"path": ["api", "v1", "reports", "123e4567-e89b-12d3-a456-426614174000"]
+								}
+							}
+						},
+						{
+							"name": "Download Report",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{base_url}}/api/v1/reports/123e4567-e89b-12d3-a456-426614174000/download",
+									"host": ["{{base_url}}"],
+									"path": ["api", "v1", "reports", "123e4567-e89b-12d3-a456-426614174000", "download"]
+								}
+							}
+						}
+					]
+				},
+				{
+					"name": "Report Templates",
+					"item": [
+						{
+							"name": "List Templates",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{base_url}}/api/v1/reports/templates",
+									"host": ["{{base_url}}"],
+									"path": ["api", "v1", "reports", "templates"]
+								}
+							}
+						},
+						{
+							"name": "Create Template",
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"name\": \"RFC Status Report Template\",\n  \"type\": \"RFC_SUMMARY\",\n  \"description\": \"Standard template for RFC status reporting\",\n  \"template_content\": {\n    \"sections\": [\"summary\", \"details\", \"charts\"],\n    \"format\": \"PDF\",\n    \"styling\": {\n      \"header_color\": \"#1f2937\",\n      \"font_size\": 12\n    }\n  }\n}"
+								},
+								"url": {
+									"raw": "{{base_url}}/api/v1/reports/templates",
+									"host": ["{{base_url}}"],
+									"path": ["api", "v1", "reports", "templates"]
+								}
+							}
+						}
+					]
+				},
+				{
+					"name": "Scheduled Reports",
+					"item": [
+						{
+							"name": "Create Scheduled Report",
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"name\": \"Weekly RFC Report\",\n  \"report_template_id\": \"123e4567-e89b-12d3-a456-426614174000\",\n  \"frequency\": \"WEEKLY\",\n  \"schedule_config\": {\n    \"day_of_week\": \"MONDAY\",\n    \"time\": \"09:00\"\n  },\n  \"parameters\": {\n    \"include_charts\": true,\n    \"email_recipients\": [\"manager@bkn.go.id\"]\n  },\n  \"is_active\": true\n}"
+								},
+								"url": {
+									"raw": "{{base_url}}/api/v1/scheduled-reports",
+									"host": ["{{base_url}}"],
+									"path": ["api", "v1", "scheduled-reports"]
+								}
+							}
+						},
+						{
+							"name": "Get Scheduled Reports",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{base_url}}/api/v1/scheduled-reports",
+									"host": ["{{base_url}}"],
+									"path": ["api", "v1", "scheduled-reports"]
+								}
+							}
+						},
+						{
+							"name": "Toggle Scheduled Report",
+							"request": {
+								"method": "POST",
+								"header": [],
+								"url": {
+									"raw": "{{base_url}}/api/v1/scheduled-reports/123e4567-e89b-12d3-a456-426614174000/toggle",
+									"host": ["{{base_url}}"],
+									"path": ["api", "v1", "scheduled-reports", "123e4567-e89b-12d3-a456-426614174000", "toggle"]
+								}
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "🔄 RFC Workflow Refinement",
+			"item": [
+				{
+					"name": "Workflow Definitions",
+					"item": [
+						{
+							"name": "Create Workflow Definition",
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"name\": \"RFC Review Process\",\n  \"description\": \"Standard RFC review and approval workflow\",\n  \"entity_type\": \"RFC\",\n  \"steps\": [\n    {\n      \"step_id\": \"initial_review\",\n      \"name\": \"Initial Review\",\n      \"type\": \"APPROVAL\",\n      \"required_approvals\": 1,\n      \"auto_assign\": true,\n      \"timeout_hours\": 24,\n      \"escalation_rules\": [\n        {\n          \"condition\": \"TIMEOUT\",\n          \"action\": \"ESCALATE_TO_MANAGER\"\n        }\n      ]\n    }\n  ],\n  \"is_active\": true\n}"
+								},
+								"url": {
+									"raw": "{{base_url}}/api/v1/workflows/definitions",
+									"host": ["{{base_url}}"],
+									"path": ["api", "v1", "workflows", "definitions"]
+								}
+							}
+						},
+						{
+							"name": "List Workflow Definitions",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{base_url}}/api/v1/workflows/definitions?entity_type=RFC&is_active=true",
+									"host": ["{{base_url}}"],
+									"path": ["api", "v1", "workflows", "definitions"],
+									"query": [
+										{
+											"key": "entity_type",
+											"value": "RFC"
+										},
+										{
+											"key": "is_active",
+											"value": "true"
+										}
+									]
+								}
+							}
+						},
+						{
+							"name": "Get Workflow Definition",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{base_url}}/api/v1/workflows/definitions/123e4567-e89b-12d3-a456-426614174000",
+									"host": ["{{base_url}}"],
+									"path": ["api", "v1", "workflows", "definitions", "123e4567-e89b-12d3-a456-426614174000"]
+								}
+							}
+						}
+					]
+				},
+				{
+					"name": "Workflow Instances",
+					"item": [
+						{
+							"name": "Start Workflow Instance",
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"definition_id\": \"123e4567-e89b-12d3-a456-426614174000\",\n  \"entity_id\": \"rfc-uuid-here\",\n  \"entity_type\": \"RFC\",\n  \"initiated_by\": \"user-uuid-here\",\n  \"context\": {\n    \"rfc_title\": \"New API Endpoint Implementation\",\n    \"priority\": \"HIGH\",\n    \"department\": \"IT\"\n  }\n}"
+								},
+								"url": {
+									"raw": "{{base_url}}/api/v1/workflows/instances",
+									"host": ["{{base_url}}"],
+									"path": ["api", "v1", "workflows", "instances"]
+								}
+							}
+						},
+						{
+							"name": "List Workflow Instances",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{base_url}}/api/v1/workflows/instances?entity_type=RFC&status=ACTIVE",
+									"host": ["{{base_url}}"],
+									"path": ["api", "v1", "workflows", "instances"],
+									"query": [
+										{
+											"key": "entity_type",
+											"value": "RFC"
+										},
+										{
+											"key": "status",
+											"value": "ACTIVE"
+										}
+									]
+								}
+							}
+						},
+						{
+							"name": "Get Workflow Instance",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{base_url}}/api/v1/workflows/instances/123e4567-e89b-12d3-a456-426614174000",
+									"host": ["{{base_url}}"],
+									"path": ["api", "v1", "workflows", "instances", "123e4567-e89b-12d3-a456-426614174000"]
+								}
+							}
+						}
+					]
+				},
+				{
+					"name": "Approvals",
+					"item": [
+						{
+							"name": "Process Approval",
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"decision\": \"APPROVED\",\n  \"comments\": \"All requirements met, approved for next step\",\n  \"attachments\": []\n}"
+								},
+								"url": {
+									"raw": "{{base_url}}/api/v1/workflows/approvals/123e4567-e89b-12d3-a456-426614174000/process",
+									"host": ["{{base_url}}"],
+									"path": ["api", "v1", "workflows", "approvals", "123e4567-e89b-12d3-a456-426614174000", "process"]
+								}
+							}
+						},
+						{
+							"name": "Get My Pending Approvals",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{base_url}}/api/v1/workflows/approvals/pending",
+									"host": ["{{base_url}}"],
+									"path": ["api", "v1", "workflows", "approvals", "pending"]
+								}
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "🔐 TTE Digital Signature",
+			"item": [
+				{
+					"name": "Certificates",
+					"item": [
+						{
+							"name": "Create Certificate",
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"certificate_type\": \"PERSONAL\",\n  \"tte_provider_id\": \"BSRE\",\n  \"subject\": {\n    \"common_name\": \"John Doe\",\n    \"organization\": \"BKN\",\n    \"organizational_unit\": \"IT Department\",\n    \"country\": \"ID\",\n    \"state\": \"DKI Jakarta\",\n    \"locality\": \"Jakarta\"\n  },\n  \"validity_years\": 2\n}"
+								},
+								"url": {
+									"raw": "{{base_url}}/api/v1/digital-signature/certificates",
+									"host": ["{{base_url}}"],
+									"path": ["api", "v1", "digital-signature", "certificates"]
+								}
+							}
+						},
+						{
+							"name": "List User Certificates",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{base_url}}/api/v1/digital-signature/certificates?status=ACTIVE",
+									"host": ["{{base_url}}"],
+									"path": ["api", "v1", "digital-signature", "certificates"],
+									"query": [
+										{
+											"key": "status",
+											"value": "ACTIVE"
+										}
+									]
+								}
+							}
+						},
+						{
+							"name": "Get Certificate Details",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{base_url}}/api/v1/digital-signature/certificates/123e4567-e89b-12d3-a456-426614174000",
+									"host": ["{{base_url}}"],
+									"path": ["api", "v1", "digital-signature", "certificates", "123e4567-e89b-12d3-a456-426614174000"]
+								}
+							}
+						},
+						{
+							"name": "Revoke Certificate",
+							"request": {
+								"method": "PUT",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"reason\": \"Certificate compromised\"\n}"
+								},
+								"url": {
+									"raw": "{{base_url}}/api/v1/digital-signature/certificates/123e4567-e89b-12d3-a456-426614174000/revoke",
+									"host": ["{{base_url}}"],
+									"path": ["api", "v1", "digital-signature", "certificates", "123e4567-e89b-12d3-a456-426614174000", "revoke"]
+								}
+							}
+						}
+					]
+				},
+				{
+					"name": "Documents",
+					"item": [
+						{
+							"name": "Upload Document",
+							"request": {
+								"method": "POST",
+								"header": [],
+								"body": {
+									"mode": "formdata",
+									"formdata": [
+										{
+											"key": "document",
+											"type": "file",
+											"src": []
+										},
+										{
+											"key": "entity_type",
+											"value": "RFC",
+											"type": "text"
+										},
+										{
+											"key": "entity_id",
+											"value": "123e4567-e89b-12d3-a456-426614174000",
+											"type": "text"
+										},
+										{
+											"key": "document_type",
+											"value": "CONTRACT",
+											"type": "text"
+										},
+										{
+											"key": "title",
+											"value": "RFC Agreement Document",
+											"type": "text"
+										},
+										{
+											"key": "description",
+											"value": "Main agreement document for RFC implementation",
+											"type": "text"
+										},
+										{
+											"key": "required_signers",
+											"value": "[\"123e4567-e89b-12d3-a456-426614174001\", \"123e4567-e89b-12d3-a456-426614174002\"]",
+											"type": "text"
+										}
+									]
+								},
+								"url": {
+									"raw": "{{base_url}}/api/v1/digital-signature/documents",
+									"host": ["{{base_url}}"],
+									"path": ["api", "v1", "digital-signature", "documents"]
+								}
+							}
+						},
+						{
+							"name": "List Documents",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{base_url}}/api/v1/digital-signature/documents?entity_type=RFC&status=DRAFT",
+									"host": ["{{base_url}}"],
+									"path": ["api", "v1", "digital-signature", "documents"],
+									"query": [
+										{
+											"key": "entity_type",
+											"value": "RFC"
+										},
+										{
+											"key": "status",
+											"value": "DRAFT"
+										}
+									]
+								}
+							}
+						},
+						{
+							"name": "Get Document Details",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{base_url}}/api/v1/digital-signature/documents/123e4567-e89b-12d3-a456-426614174000",
+									"host": ["{{base_url}}"],
+									"path": ["api", "v1", "digital-signature", "documents", "123e4567-e89b-12d3-a456-426614174000"]
+								}
+							}
+						},
+						{
+							"name": "Sign Document",
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"certificate_id\": \"123e4567-e89b-12d3-a456-426614174000\",\n  \"signature_type\": \"APPROVAL\",\n  \"position\": {\n    \"page\": 1,\n    \"x\": 100,\n    \"y\": 200,\n    \"width\": 150,\n    \"height\": 50\n  },\n  \"workflow_step_id\": \"approval-step-1\"\n}"
+								},
+								"url": {
+									"raw": "{{base_url}}/api/v1/digital-signature/documents/123e4567-e89b-12d3-a456-426614174000/sign",
+									"host": ["{{base_url}}"],
+									"path": ["api", "v1", "digital-signature", "documents", "123e4567-e89b-12d3-a456-426614174000", "sign"]
+								}
+							}
+						}
+					]
+				},
+				{
+					"name": "Signing Requests",
+					"item": [
+						{
+							"name": "Create Signing Request",
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"document_id\": \"123e4567-e89b-12d3-a456-426614174000\",\n  \"signer_id\": \"123e4567-e89b-12d3-a456-426614174001\",\n  \"request_type\": \"MANUAL\",\n  \"priority\": \"HIGH\",\n  \"signing_method\": \"RSA_PSS\",\n  \"signature_type\": \"APPROVAL\",\n  \"position\": {\n    \"page\": 1,\n    \"x\": 100,\n    \"y\": 200\n  },\n  \"instructions\": \"Please sign to approve the RFC implementation\",\n  \"due_date\": \"2024-01-15T17:00:00Z\"\n}"
+								},
+								"url": {
+									"raw": "{{base_url}}/api/v1/digital-signature/signing-requests",
+									"host": ["{{base_url}}"],
+									"path": ["api", "v1", "digital-signature", "signing-requests"]
+								}
+							}
+						},
+						{
+							"name": "List Signing Requests",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{base_url}}/api/v1/digital-signature/signing-requests?type=received&status=PENDING",
+									"host": ["{{base_url}}"],
+									"path": ["api", "v1", "digital-signature", "signing-requests"],
+									"query": [
+										{
+											"key": "type",
+											"value": "received"
+										},
+										{
+											"key": "status",
+											"value": "PENDING"
+										}
+									]
+								}
+							}
+						},
+						{
+							"name": "Respond to Signing Request",
+							"request": {
+								"method": "PUT",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"action\": \"ACCEPT\",\n  \"certificate_id\": \"123e4567-e89b-12d3-a456-426614174000\",\n  \"response_message\": \"Approved - all requirements are met\"\n}"
+								},
+								"url": {
+									"raw": "{{base_url}}/api/v1/digital-signature/signing-requests/123e4567-e89b-12d3-a456-426614174000/respond",
+									"host": ["{{base_url}}"],
+									"path": ["api", "v1", "digital-signature", "signing-requests", "123e4567-e89b-12d3-a456-426614174000", "respond"]
+								}
+							}
+						}
+					]
+				},
+				{
+					"name": "Verification",
+					"item": [
+						{
+							"name": "Verify Document Signatures",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{base_url}}/api/v1/digital-signature/documents/123e4567-e89b-12d3-a456-426614174000/verify",
+									"host": ["{{base_url}}"],
+									"path": ["api", "v1", "digital-signature", "documents", "123e4567-e89b-12d3-a456-426614174000", "verify"]
+								}
+							}
+						},
+						{
+							"name": "Verify Specific Signature",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{base_url}}/api/v1/digital-signature/signatures/123e4567-e89b-12d3-a456-426614174000/verify",
+									"host": ["{{base_url}}"],
+									"path": ["api", "v1", "digital-signature", "signatures", "123e4567-e89b-12d3-a456-426614174000", "verify"]
+								}
+							}
+						},
+						{
+							"name": "Public Document Verification",
+							"request": {
+								"auth": {
+									"type": "noauth"
+								},
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{base_url}}/api/v1/public/digital-signature/documents/123e4567-e89b-12d3-a456-426614174000/verify",
+									"host": ["{{base_url}}"],
+									"path": ["api", "v1", "public", "digital-signature", "documents", "123e4567-e89b-12d3-a456-426614174000", "verify"]
+								}
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "📧 Supporting Systems",
+			"item": [
+				{
+					"name": "Email Preferences",
+					"item": [
+						{
+							"name": "Get Email Preferences",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{base_url}}/api/v1/email-preferences",
+									"host": ["{{base_url}}"],
+									"path": ["api", "v1", "email-preferences"]
+								}
+							}
+						},
+						{
+							"name": "Update Email Preferences",
+							"request": {
+								"method": "PUT",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"notification_types\": {\n    \"RFC_SUBMITTED\": true,\n    \"RFC_APPROVED\": true,\n    \"RFC_REJECTED\": false,\n    \"WORKFLOW_ASSIGNED\": true,\n    \"SIGNATURE_REQUIRED\": true\n  },\n  \"frequency\": \"IMMEDIATE\",\n  \"format\": \"HTML\"\n}"
+								},
+								"url": {
+									"raw": "{{base_url}}/api/v1/email-preferences",
+									"host": ["{{base_url}}"],
+									"path": ["api", "v1", "email-preferences"]
+								}
+							}
+						},
+						{
+							"name": "Test Email Delivery",
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"email\": \"test@bkn.go.id\",\n  \"type\": \"RFC_SUBMITTED\"\n}"
+								},
+								"url": {
+									"raw": "{{base_url}}/api/v1/email-preferences/test",
+									"host": ["{{base_url}}"],
+									"path": ["api", "v1", "email-preferences", "test"]
+								}
+							}
+						}
+					]
+				}
+			]
+		}
+	]
+}

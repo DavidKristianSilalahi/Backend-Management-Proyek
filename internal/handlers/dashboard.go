@@ -4,7 +4,7 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
-	
+
 	"rfc-uat-management/internal/config"
 	"rfc-uat-management/internal/database"
 	"rfc-uat-management/internal/middleware"
@@ -39,12 +39,12 @@ func (h *DashboardHandler) GetStats(c *gin.Context) {
 			rs.name as status_name,
 			rs.color_code,
 			COUNT(r.id) as count
-		FROM rfc_status rs
+		FROM rfc_status_lookup rs
 		LEFT JOIN rfc_requests r ON rs.id = r.current_status_id
 		GROUP BY rs.id, rs.name, rs.color_code, rs.sequence_order
 		ORDER BY rs.sequence_order
 	`
-	
+
 	rows, err := h.db.Query(rfcStatsQuery)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
@@ -61,7 +61,7 @@ func (h *DashboardHandler) GetStats(c *gin.Context) {
 	for rows.Next() {
 		var statusName, colorCode string
 		var count int
-		
+
 		if err := rows.Scan(&statusName, &colorCode, &count); err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{
 				"success": false,
@@ -70,7 +70,7 @@ func (h *DashboardHandler) GetStats(c *gin.Context) {
 			})
 			return
 		}
-		
+
 		rfcStats = append(rfcStats, map[string]interface{}{
 			"status_name": statusName,
 			"color_code":  colorCode,
@@ -95,7 +95,7 @@ func (h *DashboardHandler) GetStats(c *gin.Context) {
 				WHEN 'DONE' THEN 4
 			END
 	`
-	
+
 	taskRows, err := h.db.Query(taskStatsQuery, userID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
@@ -112,7 +112,7 @@ func (h *DashboardHandler) GetStats(c *gin.Context) {
 	for taskRows.Next() {
 		var status string
 		var count int
-		
+
 		if err := taskRows.Scan(&status, &count); err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{
 				"success": false,
@@ -121,7 +121,7 @@ func (h *DashboardHandler) GetStats(c *gin.Context) {
 			})
 			return
 		}
-		
+
 		taskStats = append(taskStats, map[string]interface{}{
 			"status": status,
 			"count":  count,
@@ -144,7 +144,7 @@ func (h *DashboardHandler) GetStats(c *gin.Context) {
 				WHEN 'CANCELLED' THEN 4
 			END
 	`
-	
+
 	uatRows, err := h.db.Query(uatStatsQuery)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
@@ -161,7 +161,7 @@ func (h *DashboardHandler) GetStats(c *gin.Context) {
 	for uatRows.Next() {
 		var status string
 		var count int
-		
+
 		if err := uatRows.Scan(&status, &count); err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{
 				"success": false,
@@ -170,7 +170,7 @@ func (h *DashboardHandler) GetStats(c *gin.Context) {
 			})
 			return
 		}
-		
+
 		uatStats = append(uatStats, map[string]interface{}{
 			"status": status,
 			"count":  count,
@@ -180,8 +180,8 @@ func (h *DashboardHandler) GetStats(c *gin.Context) {
 
 	stats := map[string]interface{}{
 		"rfc_stats": map[string]interface{}{
-			"total":      totalRFCs,
-			"by_status":  rfcStats,
+			"total":     totalRFCs,
+			"by_status": rfcStats,
 		},
 		"task_stats": map[string]interface{}{
 			"total":     totalTasks,
@@ -213,25 +213,27 @@ func (h *DashboardHandler) GetRecentRFCs(c *gin.Context) {
 	}
 
 	limit := c.DefaultQuery("limit", "10")
-	
+
 	// Build query based on user roles
 	query := `
 		SELECT 
-			r.id, r.rfc_number, r.title, r.impact_level,
+			r.id, r.rfc_number, r.title, 
+			COALESCE(pl.name, 'Unknown') as priority,
 			rs.name as status_name, rs.color_code,
-			u.full_name as requestor_name,
-			d.name as department_name,
-			a.name as application_name,
+			COALESCE(u.username, 'Unknown') as requestor_name,
+			COALESCE(d.name, 'Unknown') as department_name,
+			COALESCE(a.name, 'Unknown') as application_name,
 			r.created_at, r.updated_at
 		FROM rfc_requests r
-		JOIN rfc_status rs ON r.current_status_id = rs.id
-		JOIN users u ON r.requestor_id = u.id
-		JOIN departments d ON r.department_id = d.id
-		JOIN applications a ON r.application_id = a.id
+		JOIN rfc_status_lookup rs ON r.current_status_id = rs.id
+		LEFT JOIN users u ON r.requestor_id = u.id
+		LEFT JOIN departments d ON u.department_id = d.id
+		LEFT JOIN applications a ON r.application_id = a.id
+		LEFT JOIN priority_levels pl ON r.priority_id = pl.id
 		ORDER BY r.updated_at DESC
 		LIMIT $1
 	`
-	
+
 	rows, err := h.db.Query(query, limit)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
@@ -249,7 +251,7 @@ func (h *DashboardHandler) GetRecentRFCs(c *gin.Context) {
 		var id, rfcNumber, title, impactLevel, statusName, colorCode string
 		var requestorName, departmentName, applicationName string
 		var createdAt, updatedAt string
-		
+
 		if err := rows.Scan(
 			&id, &rfcNumber, &title, &impactLevel, &statusName, &colorCode,
 			&requestorName, &departmentName, &applicationName,
@@ -262,7 +264,7 @@ func (h *DashboardHandler) GetRecentRFCs(c *gin.Context) {
 			})
 			return
 		}
-		
+
 		rfc["id"] = id
 		rfc["rfc_number"] = rfcNumber
 		rfc["title"] = title
@@ -274,7 +276,7 @@ func (h *DashboardHandler) GetRecentRFCs(c *gin.Context) {
 		rfc["application_name"] = applicationName
 		rfc["created_at"] = createdAt
 		rfc["updated_at"] = updatedAt
-		
+
 		rfcs = append(rfcs, rfc)
 	}
 
@@ -297,7 +299,7 @@ func (h *DashboardHandler) GetMyTasks(c *gin.Context) {
 	}
 
 	limit := c.DefaultQuery("limit", "10")
-	
+
 	query := `
 		SELECT 
 			t.id, t.title, t.description, t.status, t.progress_percentage,
@@ -316,7 +318,7 @@ func (h *DashboardHandler) GetMyTasks(c *gin.Context) {
 			t.created_at DESC
 		LIMIT $2
 	`
-	
+
 	rows, err := h.db.Query(query, userID, limit)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
@@ -335,7 +337,7 @@ func (h *DashboardHandler) GetMyTasks(c *gin.Context) {
 		var description, createdAt, updatedAt string
 		var progressPercentage int
 		var estimatedHours, actualHours *float64
-		
+
 		if err := rows.Scan(
 			&id, &title, &description, &status, &progressPercentage,
 			&estimatedHours, &actualHours, &createdAt, &updatedAt,
@@ -348,7 +350,7 @@ func (h *DashboardHandler) GetMyTasks(c *gin.Context) {
 			})
 			return
 		}
-		
+
 		task["id"] = id
 		task["title"] = title
 		task["description"] = description
@@ -360,7 +362,7 @@ func (h *DashboardHandler) GetMyTasks(c *gin.Context) {
 		task["updated_at"] = updatedAt
 		task["rfc_number"] = rfcNumber
 		task["rfc_title"] = rfcTitle
-		
+
 		tasks = append(tasks, task)
 	}
 

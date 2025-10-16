@@ -7,7 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
-	
+
 	"rfc-uat-management/internal/config"
 	"rfc-uat-management/internal/utils"
 )
@@ -97,8 +97,8 @@ func RoleMiddleware(requiredRoles ...string) gin.HandlerFunc {
 
 		if !hasRole {
 			c.JSON(http.StatusForbidden, gin.H{
-				"success": false,
-				"message": "Insufficient privileges",
+				"success":        false,
+				"message":        "Insufficient privileges",
 				"required_roles": requiredRoles,
 			})
 			c.Abort()
@@ -124,7 +124,7 @@ func GetUserID(c *gin.Context) (uuid.UUID, bool) {
 	if !exists {
 		return uuid.Nil, false
 	}
-	
+
 	id, ok := userID.(uuid.UUID)
 	return id, ok
 }
@@ -135,7 +135,7 @@ func GetUserRoles(c *gin.Context) ([]string, bool) {
 	if !exists {
 		return nil, false
 	}
-	
+
 	roles, ok := userRoles.([]string)
 	return roles, ok
 }
@@ -146,7 +146,7 @@ func GetUsername(c *gin.Context) (string, bool) {
 	if !exists {
 		return "", false
 	}
-	
+
 	name, ok := username.(string)
 	return name, ok
 }

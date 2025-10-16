@@ -6,9 +6,10 @@ import (
 	"log"
 	"time"
 
+	"rfc-uat-management/internal/config"
+
 	_ "github.com/lib/pq"
 	"golang.org/x/crypto/bcrypt"
-	"rfc-uat-management/internal/config"
 )
 
 // DB holds the database connection
@@ -50,7 +51,7 @@ func (db *DB) Health() error {
 // RunMigrations executes the DDL script to create tables
 func (db *DB) RunMigrations() error {
 	log.Println("Running database migrations...")
-	
+
 	// Read the DDL file
 	ddlScript := `
 -- Enable necessary extensions
@@ -342,6 +343,66 @@ CREATE TABLE IF NOT EXISTS uat_test_cases (
     defect_description TEXT,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
+
+-- Notifications system
+CREATE TABLE IF NOT EXISTS notifications (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    recipient_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    sender_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    title VARCHAR(255) NOT NULL,
+    message TEXT NOT NULL,
+    type VARCHAR(50) NOT NULL CHECK (type IN ('RFC_CREATED', 'RFC_UPDATED', 'RFC_APPROVED', 'RFC_REJECTED', 'TASK_ASSIGNED', 'TASK_COMPLETED', 'UAT_SCHEDULED', 'UAT_COMPLETED', 'SYSTEM_ALERT', 'GENERAL')),
+    priority VARCHAR(20) DEFAULT 'NORMAL' CHECK (priority IN ('LOW', 'NORMAL', 'HIGH', 'URGENT')),
+    entity_type VARCHAR(50),
+    entity_id VARCHAR(100),
+    data JSONB,
+    is_read BOOLEAN DEFAULT FALSE,
+    read_at TIMESTAMP WITH TIME ZONE,
+    action_url TEXT,
+    expires_at TIMESTAMP WITH TIME ZONE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- Notification preferences
+CREATE TABLE IF NOT EXISTS notification_preferences (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    notification_type VARCHAR(50) NOT NULL,
+    delivery_method VARCHAR(20) DEFAULT 'IN_APP' CHECK (delivery_method IN ('IN_APP', 'EMAIL', 'BOTH', 'NONE')),
+    is_enabled BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    UNIQUE(user_id, notification_type)
+);
+
+-- Activity log for audit trail and activity feed
+CREATE TABLE IF NOT EXISTS activity_logs (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    entity_type VARCHAR(50) NOT NULL,
+    entity_id VARCHAR(100) NOT NULL,
+    action VARCHAR(100) NOT NULL,
+    description TEXT NOT NULL,
+    old_values JSONB,
+    new_values JSONB,
+    metadata JSONB,
+    ip_address INET,
+    user_agent TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- Create indexes for better performance
+CREATE INDEX IF NOT EXISTS idx_notifications_recipient ON notifications(recipient_id);
+CREATE INDEX IF NOT EXISTS idx_notifications_type ON notifications(type);
+CREATE INDEX IF NOT EXISTS idx_notifications_unread ON notifications(recipient_id, is_read) WHERE is_read = FALSE;
+CREATE INDEX IF NOT EXISTS idx_notifications_created_at ON notifications(created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_notification_preferences_user ON notification_preferences(user_id);
+
+CREATE INDEX IF NOT EXISTS idx_activity_logs_user ON activity_logs(user_id);
+CREATE INDEX IF NOT EXISTS idx_activity_logs_entity ON activity_logs(entity_type, entity_id);
+CREATE INDEX IF NOT EXISTS idx_activity_logs_created_at ON activity_logs(created_at DESC);
 `
 
 	// Execute the DDL script
@@ -369,6 +430,158 @@ func (db *DB) runSchemaMigrations() error {
 	`)
 	if err != nil {
 		return fmt.Errorf("failed to add description column to departments: %w", err)
+	}
+
+	// Create workflow_definitions table if it doesn't exist
+	_, err = db.Exec(`
+		CREATE TABLE IF NOT EXISTS workflow_definitions (
+			id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+			name VARCHAR(255) NOT NULL,
+			description TEXT,
+			category VARCHAR(100),
+			version INTEGER DEFAULT 1,
+			is_active BOOLEAN DEFAULT TRUE,
+			default_sla_hours INTEGER,
+			conditions JSONB,
+			steps JSONB NOT NULL,
+			sla JSONB,
+			metadata JSONB,
+			permissions JSONB,
+			created_by UUID REFERENCES users(id),
+			created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+			updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+			UNIQUE(name, version)
+		);
+	`)
+	if err != nil {
+		return fmt.Errorf("failed to create workflow_definitions table: %w", err)
+	}
+
+	// Create approval_matrices table if it doesn't exist
+	_, err = db.Exec(`
+		CREATE TABLE IF NOT EXISTS approval_matrices (
+			id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+			name VARCHAR(255) NOT NULL,
+			description TEXT,
+			priority INTEGER DEFAULT 100,
+			conditions JSONB,
+			approvers JSONB NOT NULL,
+			is_active BOOLEAN DEFAULT TRUE,
+			created_by UUID REFERENCES users(id),
+			created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+			updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+		);
+	`)
+	if err != nil {
+		return fmt.Errorf("failed to create approval_matrices table: %w", err)
+	}
+
+	// Create workflow_instances table if it doesn't exist
+	_, err = db.Exec(`
+		CREATE TABLE IF NOT EXISTS workflow_instances (
+			id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+			workflow_definition_id UUID NOT NULL REFERENCES workflow_definitions(id),
+			entity_type VARCHAR(100) NOT NULL,
+			entity_id UUID NOT NULL,
+			current_step_id VARCHAR(100),
+			status VARCHAR(50) DEFAULT 'ACTIVE',
+			context JSONB,
+			started_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+			completed_at TIMESTAMP WITH TIME ZONE,
+			created_by UUID REFERENCES users(id),
+			created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+			updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+		);
+	`)
+	if err != nil {
+		return fmt.Errorf("failed to create workflow_instances table: %w", err)
+	}
+
+	// Create workflow_step_instances table if it doesn't exist
+	_, err = db.Exec(`
+		CREATE TABLE IF NOT EXISTS workflow_step_instances (
+			id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+			workflow_instance_id UUID NOT NULL REFERENCES workflow_instances(id) ON DELETE CASCADE,
+			step_id VARCHAR(100) NOT NULL,
+			step_name VARCHAR(255) NOT NULL,
+			status VARCHAR(50) DEFAULT 'PENDING',
+			assigned_to UUID REFERENCES users(id),
+			assigned_at TIMESTAMP WITH TIME ZONE,
+			started_at TIMESTAMP WITH TIME ZONE,
+			completed_at TIMESTAMP WITH TIME ZONE,
+			result JSONB,
+			comments TEXT,
+			metadata JSONB,
+			created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+			updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+		);
+	`)
+	if err != nil {
+		return fmt.Errorf("failed to create workflow_step_instances table: %w", err)
+	}
+
+	// Create scheduled_reports table if it doesn't exist
+	_, err = db.Exec(`
+		CREATE TABLE IF NOT EXISTS scheduled_reports (
+			id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+			name VARCHAR(255) NOT NULL,
+			description TEXT,
+			report_type VARCHAR(100) NOT NULL,
+			schedule_config JSONB NOT NULL,
+			parameters JSONB,
+			output_format VARCHAR(50) DEFAULT 'PDF',
+			recipients JSONB,
+			is_active BOOLEAN DEFAULT TRUE,
+			last_run TIMESTAMP WITH TIME ZONE,
+			next_run TIMESTAMP WITH TIME ZONE,
+			run_count INTEGER DEFAULT 0,
+			created_by UUID REFERENCES users(id),
+			created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+			updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+		);
+	`)
+	if err != nil {
+		return fmt.Errorf("failed to create scheduled_reports table: %w", err)
+	}
+
+	// Drop and recreate signable_documents table with correct schema
+	_, err = db.Exec(`DROP TABLE IF EXISTS signable_documents CASCADE`)
+	if err != nil {
+		return fmt.Errorf("failed to drop signable_documents table: %w", err)
+	}
+
+	// Create signable_documents table with full schema
+	_, err = db.Exec(`
+		CREATE TABLE signable_documents (
+			id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+			entity_id UUID NOT NULL,
+			entity_type VARCHAR(100) NOT NULL,
+			file_name VARCHAR(500) NOT NULL,
+			file_size BIGINT NOT NULL CHECK (file_size > 0),
+			mime_type VARCHAR(200) NOT NULL,
+			document_type VARCHAR(50) NOT NULL DEFAULT 'OTHER',
+			file_path TEXT NOT NULL,
+			file_hash VARCHAR(128) NOT NULL,
+			original_hash VARCHAR(128) NOT NULL,
+			signature_status VARCHAR(50) NOT NULL DEFAULT 'DRAFT',
+			required_signers JSONB DEFAULT '[]',
+			completed_signers JSONB DEFAULT '[]',
+			title VARCHAR(500),
+			description TEXT,
+			version INTEGER DEFAULT 1 CHECK (version > 0),
+			metadata JSONB DEFAULT '{}',
+			workflow_instance_id UUID REFERENCES workflow_instances(id),
+			workflow_step_id VARCHAR(255),
+			created_by UUID NOT NULL REFERENCES users(id),
+			created_at TIMESTAMP DEFAULT NOW(),
+			updated_at TIMESTAMP DEFAULT NOW(),
+			finalized_at TIMESTAMP NULL,
+			CONSTRAINT chk_document_type CHECK (document_type IN ('RFC', 'CONTRACT', 'AGREEMENT', 'CERTIFICATE', 'REPORT', 'MEMO', 'OTHER')),
+			CONSTRAINT chk_signature_status CHECK (signature_status IN ('DRAFT', 'PENDING', 'PARTIAL', 'SIGNED', 'REJECTED', 'EXPIRED'))
+		);
+	`)
+	if err != nil {
+		return fmt.Errorf("failed to create signable_documents table: %w", err)
 	}
 
 	return nil
@@ -461,7 +674,7 @@ func (db *DB) seedUsers() error {
 	// Sample users to create/update
 	users := []struct {
 		username, email, fullName, phone, departmentCode, employeeID string
-		roles []string
+		roles                                                        []string
 	}{
 		{"admin", "admin@kemenpan.go.id", "Administrator", "081234567890", "PSID", "ADM001", []string{"koordinator_psid", "kapokja"}},
 		{"budi.santoso", "budi.santoso@kemenpan.go.id", "Budi Santoso", "081234567891", "KEPEGAWAIAN", "EMP001", []string{"operator_unit_probis"}},
@@ -485,7 +698,7 @@ func (db *DB) seedUsers() error {
 				updated_at = NOW()
 			RETURNING id
 		`, user.username, user.email, user.fullName, user.phone, user.departmentCode, user.employeeID, string(hashedPassword)).Scan(&userID)
-		
+
 		if err != nil {
 			return fmt.Errorf("failed to create user %s: %w", user.username, err)
 		}
@@ -503,12 +716,12 @@ func (db *DB) seedUsers() error {
 				VALUES ($1, (SELECT id FROM roles WHERE code = $2))
 				ON CONFLICT (user_id, role_id) DO NOTHING
 			`, userID, roleCode)
-			
+
 			if err != nil {
 				return fmt.Errorf("failed to assign role %s to user %s: %w", roleCode, user.username, err)
 			}
 		}
-		
+
 		log.Printf("Updated user: %s with roles: %v", user.username, user.roles)
 	}
 

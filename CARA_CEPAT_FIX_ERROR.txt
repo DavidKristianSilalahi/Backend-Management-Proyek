@@ -1,0 +1,43 @@
+# CARA CEPAT MENGATASI ERROR FOREIGN KEY
+
+## Masalah Anda:
+Template ID "123e4567-e89b-12d3-a456-426614174000" TIDAK ADA di database!
+
+## Solusi Cepat:
+
+### 1. BUAT TEMPLATE DULU
+Kirim POST ke: http://localhost:8080/api/v1/reports/templates
+Dengan data dari file: create_scheduled_report_fixed.json
+
+### 2. AMBIL TEMPLATE ID DARI RESPONSE
+Contoh response:
+```json
+{
+  "data": {
+    "id": "550e8400-e29b-41d4-a716-446655440000"  ← COPY INI!
+  }
+}
+```
+
+### 3. GANTI TEMPLATE_ID DI SCHEDULED REPORT
+File: create_scheduled_report_with_template.json
+Ganti: "PUT_REAL_TEMPLATE_ID_HERE" 
+Dengan: "550e8400-e29b-41d4-a716-446655440000"
+
+### 4. BUAT SCHEDULED REPORT
+Kirim POST ke: http://localhost:8080/api/v1/scheduled-reports
+Dengan data yang sudah diganti template_id-nya
+
+## Perbedaan Penting:
+
+TEMPLATE (Buat dulu):
+- Pakai "type": "RFC_SUMMARY"  
+- Pakai "default_format": "PDF"
+- Endpoint: /reports/templates
+
+SCHEDULED REPORT (Buat kemudian):
+- Pakai "template_id": "ID-ASLI-DARI-TEMPLATE"
+- Pakai "frequency": "WEEKLY"  
+- Endpoint: /scheduled-reports
+
+SELESAI! ✅

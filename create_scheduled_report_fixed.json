@@ -1,0 +1,12 @@
+{
+  "name": "Weekly RFC Status Report Template",
+  "description": "Template for comprehensive weekly RFC status reports",
+  "type": "RFC_SUMMARY",
+  "default_format": "PDF",
+  "parameters": {
+    "include_metrics": true,
+    "date_range": "last_7_days",
+    "status_filter": "all"
+  },
+  "is_public": true
+}

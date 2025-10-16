@@ -1,0 +1,21 @@
+{
+  "name": "RFC Status Report Template",
+  "description": "Standard template for RFC status reporting",
+  "type": "RFC_SUMMARY",
+  "default_format": "PDF",
+  "parameters": {
+    "sections": ["summary", "details", "charts"],
+    "styling": {
+      "header_color": "#1f2937",
+      "font_size": 12
+    },
+    "include_charts": true,
+    "group_by_options": ["status", "priority", "department"]
+  },
+  "filters": {
+    "date_range_required": true,
+    "status_filter": true,
+    "department_filter": true
+  },
+  "is_public": true
+}

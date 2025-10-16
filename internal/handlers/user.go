@@ -2,12 +2,14 @@ package handlers
 
 import (
 	"database/sql"
+	"encoding/json"
+	"log"
 	"net/http"
 	"strconv"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
-	
+
 	"rfc-uat-management/internal/config"
 	"rfc-uat-management/internal/database"
 	"rfc-uat-management/internal/middleware"
@@ -46,14 +48,14 @@ func (h *UserHandler) GetProfile(c *gin.Context) {
 		LEFT JOIN departments d ON u.department_id = d.id
 		WHERE u.id = $1
 	`
-	
+
 	var departmentName sql.NullString
 	err := h.db.QueryRow(query, userID).Scan(
 		&user.ID, &user.Username, &user.Email, &user.FullName, &user.Phone,
 		&user.DepartmentID, &user.EmployeeID, &user.IsActive, &user.LastLogin,
 		&user.CreatedAt, &user.UpdatedAt, &departmentName,
 	)
-	
+
 	if err != nil {
 		if err == sql.ErrNoRows {
 			c.JSON(http.StatusNotFound, gin.H{
@@ -84,7 +86,7 @@ func (h *UserHandler) GetProfile(c *gin.Context) {
 	response := gin.H{
 		"user":            user,
 		"department_name": departmentName.String,
-		"roles":          roles,
+		"roles":           roles,
 	}
 
 	c.JSON(http.StatusOK, gin.H{
@@ -126,7 +128,7 @@ func (h *UserHandler) UpdateProfile(c *gin.Context) {
 		SET full_name = $1, phone = $2, employee_id = $3, updated_at = NOW()
 		WHERE id = $4
 	`
-	
+
 	_, err := h.db.Exec(query, req.FullName, req.Phone, req.EmployeeID, userID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
@@ -174,12 +176,12 @@ func (h *UserHandler) GetUserRoles(c *gin.Context) {
 // GetDepartments returns all departments (public endpoint)
 func (h *UserHandler) GetDepartments(c *gin.Context) {
 	query := `
-		SELECT id, code, name, parent_id, is_active, created_at, updated_at
+		SELECT id, code, name, parent_department_id, is_active, created_at, updated_at
 		FROM departments 
 		WHERE is_active = true
 		ORDER BY name
 	`
-	
+
 	rows, err := h.db.Query(query)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
@@ -219,15 +221,16 @@ func (h *UserHandler) GetDepartments(c *gin.Context) {
 // GetApplications returns all applications (public endpoint)
 func (h *UserHandler) GetApplications(c *gin.Context) {
 	query := `
-		SELECT a.id, a.code, a.name, a.description, a.version, a.tech_stack,
-		       a.owner_department_id, a.is_active, a.created_at, a.updated_at,
+		SELECT a.id, a.code, a.name, a.description, 
+		       a.owner_department_id, a.pic_user_id, a.technology_stack,
+		       a.is_active, a.created_at, a.updated_at,
 		       d.name as department_name
 		FROM applications a
 		LEFT JOIN departments d ON a.owner_department_id = d.id
 		WHERE a.is_active = true
 		ORDER BY a.name
 	`
-	
+
 	rows, err := h.db.Query(query)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
@@ -243,10 +246,12 @@ func (h *UserHandler) GetApplications(c *gin.Context) {
 	for rows.Next() {
 		var app models.Application
 		var departmentName sql.NullString
+		var technologyStackBytes []byte
+
 		err := rows.Scan(
-			&app.ID, &app.Code, &app.Name, &app.Description, &app.Version,
-			&app.TechStack, &app.OwnerDepartmentID, &app.IsActive,
-			&app.CreatedAt, &app.UpdatedAt, &departmentName,
+			&app.ID, &app.Code, &app.Name, &app.Description,
+			&app.OwnerDepartmentID, &app.PICUserID, &technologyStackBytes,
+			&app.IsActive, &app.CreatedAt, &app.UpdatedAt, &departmentName,
 		)
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{
@@ -256,15 +261,21 @@ func (h *UserHandler) GetApplications(c *gin.Context) {
 			})
 			return
 		}
-		
+
+		// Parse JSONB technology_stack
+		var technologyStack map[string]interface{}
+		if technologyStackBytes != nil {
+			json.Unmarshal(technologyStackBytes, &technologyStack)
+		}
+
 		appMap := map[string]interface{}{
 			"id":                  app.ID,
 			"code":                app.Code,
 			"name":                app.Name,
 			"description":         app.Description,
-			"version":             app.Version,
-			"tech_stack":          app.TechStack,
 			"owner_department_id": app.OwnerDepartmentID,
+			"pic_user_id":         app.PICUserID,
+			"technology_stack":    technologyStack,
 			"is_active":           app.IsActive,
 			"created_at":          app.CreatedAt,
 			"updated_at":          app.UpdatedAt,
@@ -287,7 +298,7 @@ func (h *UserHandler) GetAllUsers(c *gin.Context) {
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
 	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "20"))
 	search := c.Query("search")
-	
+
 	offset := (page - 1) * limit
 
 	// Build query with optional search
@@ -298,23 +309,23 @@ func (h *UserHandler) GetAllUsers(c *gin.Context) {
 		FROM users u
 		LEFT JOIN departments d ON u.department_id = d.id
 	`
-	
+
 	countQuery := "SELECT COUNT(*) FROM users u"
 	whereClause := ""
 	args := []interface{}{}
 	argIndex := 1
 
 	if search != "" {
-		whereClause = " WHERE (u.full_name ILIKE $" + strconv.Itoa(argIndex) + 
-					  " OR u.username ILIKE $" + strconv.Itoa(argIndex) + 
-					  " OR u.email ILIKE $" + strconv.Itoa(argIndex) + ")"
+		whereClause = " WHERE (u.full_name ILIKE $" + strconv.Itoa(argIndex) +
+			" OR u.username ILIKE $" + strconv.Itoa(argIndex) +
+			" OR u.email ILIKE $" + strconv.Itoa(argIndex) + ")"
 		args = append(args, "%"+search+"%")
 		argIndex++
 	}
 
 	// Get total count
 	var total int
-	err := h.db.QueryRow(countQuery + whereClause, args...).Scan(&total)
+	err := h.db.QueryRow(countQuery+whereClause, args...).Scan(&total)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"success": false,
@@ -325,8 +336,8 @@ func (h *UserHandler) GetAllUsers(c *gin.Context) {
 	}
 
 	// Get users with pagination
-	finalQuery := baseQuery + whereClause + " ORDER BY u.created_at DESC LIMIT $" + 
-				  strconv.Itoa(argIndex) + " OFFSET $" + strconv.Itoa(argIndex+1)
+	finalQuery := baseQuery + whereClause + " ORDER BY u.created_at DESC LIMIT $" +
+		strconv.Itoa(argIndex) + " OFFSET $" + strconv.Itoa(argIndex+1)
 	args = append(args, limit, offset)
 
 	rows, err := h.db.Query(finalQuery, args...)
@@ -423,10 +434,116 @@ func (h *UserHandler) DeleteUser(c *gin.Context) {
 
 // AssignRole assigns a role to a user (admin only)
 func (h *UserHandler) AssignRole(c *gin.Context) {
-	// Implementation for assigning roles
-	c.JSON(http.StatusNotImplemented, gin.H{
-		"success": false,
-		"message": "Assign role functionality not implemented yet",
+	userIDStr := c.Param("id")
+	userID, err := uuid.Parse(userIDStr)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"success": false,
+			"message": "Invalid user ID",
+			"error":   err.Error(),
+		})
+		return
+	}
+
+	type AssignRoleRequest struct {
+		RoleID string `json:"role_id" binding:"required"`
+	}
+
+	var req AssignRoleRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"success": false,
+			"message": "Invalid request format",
+			"error":   err.Error(),
+		})
+		return
+	}
+
+	roleID, err := uuid.Parse(req.RoleID)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"success": false,
+			"message": "Invalid role ID",
+			"error":   err.Error(),
+		})
+		return
+	}
+
+	// Check if user exists
+	var exists bool
+	err = h.db.QueryRow("SELECT EXISTS(SELECT 1 FROM users WHERE id = $1)", userID).Scan(&exists)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"success": false,
+			"message": "Database error",
+			"error":   err.Error(),
+		})
+		return
+	}
+	if !exists {
+		c.JSON(http.StatusNotFound, gin.H{
+			"success": false,
+			"message": "User not found",
+		})
+		return
+	}
+
+	// Check if role exists
+	err = h.db.QueryRow("SELECT EXISTS(SELECT 1 FROM roles WHERE id = $1)", roleID).Scan(&exists)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"success": false,
+			"message": "Database error",
+			"error":   err.Error(),
+		})
+		return
+	}
+	if !exists {
+		c.JSON(http.StatusNotFound, gin.H{
+			"success": false,
+			"message": "Role not found",
+		})
+		return
+	}
+
+	// Check if user already has this role
+	err = h.db.QueryRow("SELECT EXISTS(SELECT 1 FROM user_roles WHERE user_id = $1 AND role_id = $2 AND is_active = true)", userID, roleID).Scan(&exists)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"success": false,
+			"message": "Database error",
+			"error":   err.Error(),
+		})
+		return
+	}
+	if exists {
+		c.JSON(http.StatusConflict, gin.H{
+			"success": false,
+			"message": "User already has this role",
+		})
+		return
+	}
+
+	// Assign role to user
+	query := `
+		INSERT INTO user_roles (id, user_id, role_id, assigned_by, assigned_at, is_active, created_at)
+		VALUES ($1, $2, $3, $4, NOW(), true, NOW())
+	`
+	
+	assignedBy, _ := middleware.GetUserID(c)
+	_, err = h.db.Exec(query, uuid.New(), userID, roleID, assignedBy)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"success": false,
+			"message": "Failed to assign role",
+			"error":   err.Error(),
+		})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"success": true,
+		"message": "Role assigned successfully",
 	})
 }
 
@@ -446,7 +563,7 @@ func (h *UserHandler) GetAllRoles(c *gin.Context) {
 		FROM roles 
 		ORDER BY name
 	`
-	
+
 	rows, err := h.db.Query(query)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
@@ -461,9 +578,11 @@ func (h *UserHandler) GetAllRoles(c *gin.Context) {
 	var roles []models.Role
 	for rows.Next() {
 		var role models.Role
+		var permissionsJSON []byte
+
 		err := rows.Scan(
 			&role.ID, &role.Code, &role.Name, &role.Description,
-			&role.Permissions, &role.CreatedAt,
+			&permissionsJSON, &role.CreatedAt,
 		)
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{
@@ -473,6 +592,18 @@ func (h *UserHandler) GetAllRoles(c *gin.Context) {
 			})
 			return
 		}
+
+		// Parse permissions JSON
+		if permissionsJSON != nil {
+			err = json.Unmarshal(permissionsJSON, &role.Permissions)
+			if err != nil {
+				log.Printf("Error unmarshaling permissions: %v", err)
+				role.Permissions = make(map[string]interface{})
+			}
+		} else {
+			role.Permissions = make(map[string]interface{})
+		}
+
 		roles = append(roles, role)
 	}
 
@@ -503,7 +634,7 @@ func (h *UserHandler) getUserRoles(userID uuid.UUID) ([]map[string]interface{}, 
 		WHERE ur.user_id = $1 AND ur.is_active = true
 		ORDER BY r.name
 	`
-	
+
 	rows, err := h.db.Query(query, userID)
 	if err != nil {
 		return nil, err
@@ -516,11 +647,11 @@ func (h *UserHandler) getUserRoles(userID uuid.UUID) ([]map[string]interface{}, 
 		var code, name string
 		var description sql.NullString
 		var assignedAt sql.NullTime
-		
+
 		if err := rows.Scan(&id, &code, &name, &description, &assignedAt); err != nil {
 			return nil, err
 		}
-		
+
 		role := map[string]interface{}{
 			"id":          id,
 			"code":        code,

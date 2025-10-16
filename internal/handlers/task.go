@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"database/sql"
+	"encoding/json"
 	"log"
 	"net/http"
 	"strconv"
@@ -10,7 +11,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
-	
+
 	"rfc-uat-management/internal/config"
 	"rfc-uat-management/internal/database"
 	"rfc-uat-management/internal/models"
@@ -68,7 +69,7 @@ func (h *TaskHandler) GetTasks(c *gin.Context) {
 		WHERE 1=1`
 
 	countQuery := "SELECT COUNT(*) FROM development_tasks t WHERE 1=1"
-	
+
 	args := []interface{}{}
 	argCount := 0
 
@@ -174,8 +175,8 @@ func (h *TaskHandler) GetTasks(c *gin.Context) {
 				"rfc_number": rfcNumber.String,
 				"title":      rfcTitle.String,
 			},
-			"assigned_to":   assignedToName.String,
-			"assigned_by":   assignedByName.String,
+			"assigned_to": assignedToName.String,
+			"assigned_by": assignedByName.String,
 		}
 
 		tasks = append(tasks, taskData)
@@ -327,6 +328,22 @@ func (h *TaskHandler) CreateTask(c *gin.Context) {
 		assignedAt = &now
 	}
 
+	// Convert depends_on_task_ids to JSON
+	var dependsOnTaskIDs []byte
+	if len(req.DependsOnTaskIDs) > 0 {
+		dependsOnTaskIDs, err = json.Marshal(req.DependsOnTaskIDs)
+		if err != nil {
+			log.Printf("Error marshaling depends_on_task_ids: %v", err)
+			c.JSON(http.StatusInternalServerError, gin.H{
+				"success": false,
+				"message": "Failed to process task dependencies",
+			})
+			return
+		}
+	} else {
+		dependsOnTaskIDs = []byte("[]")
+	}
+
 	_, err = tx.Exec(`
 		INSERT INTO development_tasks (
 			id, rfc_id, sprint_id, title, description, task_type,
@@ -337,8 +354,8 @@ func (h *TaskHandler) CreateTask(c *gin.Context) {
 			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16
 		)`,
 		taskID, rfcUUID, sprintUUID, req.Title, req.Description, req.TaskType,
-		assignedToUUID, &createdByUUID, assignedAt, "todo",
-		req.EstimatedHours, 0.0, 0, req.DependsOnTaskIDs, now, now,
+		assignedToUUID, &createdByUUID, assignedAt, "TODO",
+		req.EstimatedHours, 0.0, 0, dependsOnTaskIDs, now, now,
 	)
 
 	if err != nil {
@@ -374,7 +391,7 @@ func (h *TaskHandler) CreateTask(c *gin.Context) {
 			"assigned_to_id":      assignedToUUID,
 			"assigned_by_id":      createdByUUID,
 			"assigned_at":         assignedAt,
-			"status":              "todo",
+			"status":              "TODO",
 			"estimated_hours":     req.EstimatedHours,
 			"actual_hours":        0.0,
 			"progress_percentage": 0,
@@ -431,11 +448,14 @@ func (h *TaskHandler) GetTaskByID(c *gin.Context) {
 	var assignedToName, assignedToEmail, assignedByName, assignedByEmail sql.NullString
 	var rfcStatusID sql.NullString
 
+	// Variables for JSON unmarshaling
+	var dependsOnTaskIDsJSON []byte
+
 	err = h.db.QueryRow(query, taskUUID).Scan(
 		&task.ID, &task.RFCID, &task.SprintID, &task.Title, &task.Description, &task.TaskType,
 		&task.AssignedToID, &task.AssignedByID, &task.AssignedAt, &task.Status,
 		&task.EstimatedHours, &task.ActualHours, &task.ProgressPercentage,
-		&task.DependsOnTaskIDs, &task.StartedAt, &task.CompletedAt, &task.CreatedAt, &task.UpdatedAt,
+		&dependsOnTaskIDsJSON, &task.StartedAt, &task.CompletedAt, &task.CreatedAt, &task.UpdatedAt,
 		&rfcNumber, &rfcTitle, &rfcStatusID, &rfcStatusName, &rfcStatusCode,
 		&assignedToName, &assignedToEmail, &assignedByName, &assignedByEmail,
 	)
@@ -455,6 +475,19 @@ func (h *TaskHandler) GetTaskByID(c *gin.Context) {
 		}
 		return
 	}
+
+	// Parse JSONB to string array
+	var dependsOnTaskIDs []string
+	if dependsOnTaskIDsJSON != nil {
+		err = json.Unmarshal(dependsOnTaskIDsJSON, &dependsOnTaskIDs)
+		if err != nil {
+			log.Printf("Error unmarshaling depends_on_task_ids: %v", err)
+			dependsOnTaskIDs = []string{}
+		}
+	}
+
+	// Set the parsed depends_on_task_ids to the task
+	task.DependsOnTaskIDs = dependsOnTaskIDs
 
 	// Get dependent tasks
 	dependentTasksQuery := `
@@ -944,7 +977,7 @@ func (h *TaskHandler) UpdateProgress(c *gin.Context) {
 	}
 
 	// Validate status if provided
-	validStatuses := []string{"todo", "in_progress", "blocked", "testing", "completed", "cancelled"}
+	validStatuses := []string{"TODO", "IN_PROGRESS", "REVIEW", "DONE"}
 	if req.Status != nil {
 		valid := false
 		for _, status := range validStatuses {

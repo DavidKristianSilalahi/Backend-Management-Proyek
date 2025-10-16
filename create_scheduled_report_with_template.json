@@ -1,0 +1,12 @@
+{
+  "name": "Weekly RFC Report",
+  "description": "Weekly report on RFC status and progress",
+  "template_id": "354545bb-73f0-43f0-ad10-02640105b079",
+  "frequency": "WEEKLY",
+  "parameters": {
+    "include_charts": true,
+    "group_by": "status",
+    "format": "PDF"
+  },
+  "recipients": ["manager@bkn.go.id", "admin@bkn.go.id"]
+}

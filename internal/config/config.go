@@ -16,9 +16,14 @@ type Config struct {
 	Server   ServerConfig
 	JWT      JWTConfig
 	Upload   UploadConfig
+	Storage  StorageConfig
 	TTE      TTEConfig
 	Email    EmailConfig
 	Session  SessionConfig
+}
+
+type StorageConfig struct {
+	Root string
 }
 
 type DatabaseConfig struct {
@@ -31,10 +36,10 @@ type DatabaseConfig struct {
 }
 
 type ServerConfig struct {
-	Port        string
-	Host        string
-	Environment string
-	LogLevel    string
+	Port           string
+	Host           string
+	Environment    string
+	LogLevel       string
 	AllowedOrigins []string
 }
 
@@ -84,10 +89,10 @@ func Load() (*Config, error) {
 			SSLMode:  getEnv("DB_SSLMODE", "disable"),
 		},
 		Server: ServerConfig{
-			Port:        getEnv("SERVER_PORT", "8080"),
-			Host:        getEnv("SERVER_HOST", "localhost"),
-			Environment: getEnv("ENVIRONMENT", "development"),
-			LogLevel:    getEnv("LOG_LEVEL", "info"),
+			Port:           getEnv("SERVER_PORT", "8080"),
+			Host:           getEnv("SERVER_HOST", "localhost"),
+			Environment:    getEnv("ENVIRONMENT", "development"),
+			LogLevel:       getEnv("LOG_LEVEL", "info"),
 			AllowedOrigins: getEnvAsSlice("ALLOWED_ORIGINS", []string{"http://localhost:3000"}),
 		},
 		JWT: JWTConfig{
@@ -99,6 +104,9 @@ func Load() (*Config, error) {
 			MaxSize:      getEnvAsInt64("UPLOAD_MAX_SIZE", 10*1024*1024), // 10MB
 			AllowedTypes: getEnvAsSlice("UPLOAD_ALLOWED_TYPES", []string{"pdf", "doc", "docx"}),
 			StoragePath:  getEnv("UPLOAD_STORAGE_PATH", "./uploads"),
+		},
+		Storage: StorageConfig{
+			Root: getEnv("STORAGE_ROOT", "./storage"),
 		},
 		TTE: TTEConfig{
 			APIURL:       getEnv("TTE_API_URL", ""),

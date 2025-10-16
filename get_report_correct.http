@@ -1,0 +1,2 @@
+GET {{base_url}}/api/v1/reports/d8684d53-a8a0-438e-a727-9b22e50c6885
+Authorization: Bearer {{token}}

@@ -6,11 +6,12 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
-	
+
 	"rfc-uat-management/internal/config"
 	"rfc-uat-management/internal/database"
 	"rfc-uat-management/internal/models"
@@ -58,7 +59,7 @@ func (h *UATHandler) GetSessions(c *gin.Context) {
 		JOIN users u ON us.scheduled_by_id = u.id
 		JOIN rfc_requests rfc ON us.rfc_id = rfc.id
 		WHERE 1=1`
-	
+
 	args := []interface{}{}
 	argCount := 0
 
@@ -75,12 +76,12 @@ func (h *UATHandler) GetSessions(c *gin.Context) {
 	}
 
 	query += " ORDER BY us.created_at DESC"
-	
+
 	if limit > 0 {
 		argCount++
 		query += fmt.Sprintf(" LIMIT $%d", argCount)
 		args = append(args, limit)
-		
+
 		argCount++
 		query += fmt.Sprintf(" OFFSET $%d", argCount)
 		args = append(args, offset)
@@ -100,7 +101,7 @@ func (h *UATHandler) GetSessions(c *gin.Context) {
 	for rows.Next() {
 		var session models.UATSession
 		var scheduledByName, rfcTitle string
-		
+
 		err := rows.Scan(
 			&session.ID, &session.RFCID, &session.SessionName, &session.Description,
 			&session.ScheduledByID, &session.ScheduledDate, &session.ScheduledTime,
@@ -117,7 +118,7 @@ func (h *UATHandler) GetSessions(c *gin.Context) {
 		}
 
 		sessionMap := map[string]interface{}{
-			"id":                     session.ID,
+			"id":                    session.ID,
 			"rfc_id":                session.RFCID,
 			"rfc_title":             rfcTitle,
 			"session_name":          session.SessionName,
@@ -127,11 +128,11 @@ func (h *UATHandler) GetSessions(c *gin.Context) {
 			"scheduled_date":        session.ScheduledDate,
 			"scheduled_time":        session.ScheduledTime,
 			"duration_hours":        session.DurationHours,
-			"status":               session.Status,
-			"overall_result":       session.OverallResult,
+			"status":                session.Status,
+			"overall_result":        session.OverallResult,
 			"completion_percentage": session.CompletionPercentage,
-			"created_at":           session.CreatedAt,
-			"updated_at":           session.UpdatedAt,
+			"created_at":            session.CreatedAt,
+			"updated_at":            session.UpdatedAt,
 		}
 		sessions = append(sessions, sessionMap)
 	}
@@ -163,7 +164,7 @@ func (h *UATHandler) GetSessions(c *gin.Context) {
 		Success: true,
 		Message: "UAT sessions retrieved successfully",
 		Data: map[string]interface{}{
-			"sessions":     sessions,
+			"sessions": sessions,
 			"pagination": map[string]interface{}{
 				"page":        page,
 				"limit":       limit,
@@ -194,7 +195,7 @@ func (h *UATHandler) CreateSession(c *gin.Context) {
 			JOIN roles r ON ur.role_id = r.id 
 			WHERE ur.user_id = $1 AND r.code = 'qa'
 		)`, userID).Scan(&hasQARole)
-	
+
 	if err != nil || !hasQARole {
 		c.JSON(http.StatusForbidden, models.APIResponse{
 			Success: false,
@@ -257,7 +258,7 @@ func (h *UATHandler) CreateSession(c *gin.Context) {
 		Success: true,
 		Message: "UAT session created successfully",
 		Data: map[string]interface{}{
-			"id":               sessionID,
+			"id":              sessionID,
 			"rfc_id":          req.RFCID,
 			"session_name":    req.SessionName,
 			"description":     req.Description,
@@ -265,9 +266,9 @@ func (h *UATHandler) CreateSession(c *gin.Context) {
 			"scheduled_date":  req.ScheduledDate,
 			"scheduled_time":  req.ScheduledTime,
 			"duration_hours":  req.DurationHours,
-			"status":         "SCHEDULED",
-			"created_at":     createdAt,
-			"updated_at":     updatedAt,
+			"status":          "SCHEDULED",
+			"created_at":      createdAt,
+			"updated_at":      updatedAt,
 		},
 	})
 }
@@ -307,7 +308,7 @@ func (h *UATHandler) GetSessionByID(c *gin.Context) {
 
 	var session models.UATSession
 	var scheduledByName, rfcTitle string
-	
+
 	err = h.db.QueryRow(query, sessionUUID).Scan(
 		&session.ID, &session.RFCID, &session.SessionName, &session.Description,
 		&session.ScheduledByID, &session.ScheduledDate, &session.ScheduledTime,
@@ -339,7 +340,7 @@ func (h *UATHandler) GetSessionByID(c *gin.Context) {
 		FROM uat_test_cases 
 		WHERE uat_session_id = $1 
 		GROUP BY status`
-	
+
 	rows, err := h.db.Query(statsQuery, sessionUUID)
 	if err == nil {
 		defer rows.Close()
@@ -355,7 +356,7 @@ func (h *UATHandler) GetSessionByID(c *gin.Context) {
 		Success: true,
 		Message: "UAT session retrieved successfully",
 		Data: map[string]interface{}{
-			"id":                     session.ID,
+			"id":                    session.ID,
 			"rfc_id":                session.RFCID,
 			"rfc_title":             rfcTitle,
 			"session_name":          session.SessionName,
@@ -365,12 +366,12 @@ func (h *UATHandler) GetSessionByID(c *gin.Context) {
 			"scheduled_date":        session.ScheduledDate,
 			"scheduled_time":        session.ScheduledTime,
 			"duration_hours":        session.DurationHours,
-			"status":               session.Status,
-			"overall_result":       session.OverallResult,
+			"status":                session.Status,
+			"overall_result":        session.OverallResult,
 			"completion_percentage": session.CompletionPercentage,
-			"test_case_stats":      testCaseStats,
-			"created_at":           session.CreatedAt,
-			"updated_at":           session.UpdatedAt,
+			"test_case_stats":       testCaseStats,
+			"created_at":            session.CreatedAt,
+			"updated_at":            session.UpdatedAt,
 		},
 	})
 }
@@ -428,8 +429,17 @@ func (h *UATHandler) UpdateSession(c *gin.Context) {
 			JOIN roles r ON ur.role_id = r.id 
 			WHERE ur.user_id = $1 AND r.code = 'qa'
 		)`, userID).Scan(&hasQARole)
-	
-	if currentSession.ScheduledByID.String() != userID.(string) && !hasQARole {
+
+	userUUID, ok := userID.(uuid.UUID)
+	if !ok {
+		c.JSON(http.StatusInternalServerError, models.APIResponse{
+			Success: false,
+			Message: "Invalid user context",
+		})
+		return
+	}
+
+	if currentSession.ScheduledByID != userUUID && !hasQARole {
 		c.JSON(http.StatusForbidden, models.APIResponse{
 			Success: false,
 			Message: "You can only update UAT sessions you created",
@@ -438,14 +448,14 @@ func (h *UATHandler) UpdateSession(c *gin.Context) {
 	}
 
 	var req struct {
-		SessionName          *string   `json:"session_name"`
-		Description          *string   `json:"description"`
+		SessionName          *string    `json:"session_name"`
+		Description          *string    `json:"description"`
 		ScheduledDate        *time.Time `json:"scheduled_date"`
-		ScheduledTime        *string   `json:"scheduled_time"`
-		DurationHours        *float64  `json:"duration_hours"`
-		Status               *string   `json:"status"`
-		OverallResult        *string   `json:"overall_result"`
-		CompletionPercentage *int      `json:"completion_percentage"`
+		ScheduledTime        *string    `json:"scheduled_time"`
+		DurationHours        *float64   `json:"duration_hours"`
+		Status               *string    `json:"status"`
+		OverallResult        *string    `json:"overall_result"`
+		CompletionPercentage *int       `json:"completion_percentage"`
 	}
 
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -500,6 +510,26 @@ func (h *UATHandler) UpdateSession(c *gin.Context) {
 		setParts = append(setParts, fmt.Sprintf("status = $%d", argCount))
 		args = append(args, *req.Status)
 	}
+	if req.ScheduledTime != nil {
+		argCount++
+		setParts = append(setParts, fmt.Sprintf("scheduled_time = $%d", argCount))
+		args = append(args, *req.ScheduledTime)
+	}
+	if req.DurationHours != nil {
+		argCount++
+		setParts = append(setParts, fmt.Sprintf("duration_hours = $%d", argCount))
+		args = append(args, *req.DurationHours)
+	}
+	if req.OverallResult != nil {
+		argCount++
+		setParts = append(setParts, fmt.Sprintf("overall_result = $%d", argCount))
+		args = append(args, *req.OverallResult)
+	}
+	if req.CompletionPercentage != nil {
+		argCount++
+		setParts = append(setParts, fmt.Sprintf("completion_percentage = $%d", argCount))
+		args = append(args, *req.CompletionPercentage)
+	}
 
 	if len(setParts) == 0 {
 		c.JSON(http.StatusBadRequest, models.APIResponse{
@@ -518,11 +548,7 @@ func (h *UATHandler) UpdateSession(c *gin.Context) {
 	args = append(args, sessionUUID)
 
 	query := fmt.Sprintf("UPDATE uat_sessions SET %s WHERE id = $%d RETURNING id, updated_at",
-		fmt.Sprintf("%s", setParts[0]), argCount)
-	
-	for i := 1; i < len(setParts)-1; i++ {
-		query = fmt.Sprintf("%s, %s", query[:len(query)-len(fmt.Sprintf(" WHERE id = $%d RETURNING id, updated_at", argCount))], setParts[i]) + fmt.Sprintf(" WHERE id = $%d RETURNING id, updated_at", argCount)
-	}
+		strings.Join(setParts, ", "), argCount)
 
 	var updatedID uuid.UUID
 	var updatedAt time.Time
@@ -600,7 +626,7 @@ func (h *UATHandler) DeleteSession(c *gin.Context) {
 			JOIN roles r ON ur.role_id = r.id 
 			WHERE ur.user_id = $1 AND r.code = 'qa'
 		)`, userID).Scan(&hasQARole)
-	
+
 	if scheduledByID.String() != userID.(string) && !hasQARole {
 		c.JSON(http.StatusForbidden, models.APIResponse{
 			Success: false,
@@ -692,7 +718,7 @@ func (h *UATHandler) GetTestCases(c *gin.Context) {
 	for rows.Next() {
 		var testCase models.UATTestCase
 		var testedByName sql.NullString
-		
+
 		err := rows.Scan(
 			&testCase.ID, &testCase.UATSessionID, &testCase.TestCaseNumber,
 			&testCase.Title, &testCase.Description, &testCase.Preconditions,
@@ -716,9 +742,9 @@ func (h *UATHandler) GetTestCases(c *gin.Context) {
 		}
 
 		testCaseMap := map[string]interface{}{
-			"id":                testCase.ID,
-			"uat_session_id":    testCase.UATSessionID,
-			"test_case_number":  testCase.TestCaseNumber,
+			"id":               testCase.ID,
+			"uat_session_id":   testCase.UATSessionID,
+			"test_case_number": testCase.TestCaseNumber,
 			"title":            testCase.Title,
 			"description":      testCase.Description,
 			"preconditions":    testCase.Preconditions,
@@ -764,7 +790,7 @@ func (h *UATHandler) CreateTestCase(c *gin.Context) {
 			JOIN roles r ON ur.role_id = r.id 
 			WHERE ur.user_id = $1 AND r.code = 'qa'
 		)`, userID).Scan(&hasQARole)
-	
+
 	if err != nil || !hasQARole {
 		c.JSON(http.StatusForbidden, models.APIResponse{
 			Success: false,
@@ -810,14 +836,14 @@ func (h *UATHandler) CreateTestCase(c *gin.Context) {
 	}
 
 	var req struct {
-		TestCaseNumber string                 `json:"test_case_number" binding:"required"`
-		Title          string                 `json:"title" binding:"required"`
-		Description    string                 `json:"description" binding:"required"`
-		Preconditions  *string                `json:"preconditions"`
+		TestCaseNumber string                   `json:"test_case_number" binding:"required"`
+		Title          string                   `json:"title" binding:"required"`
+		Description    string                   `json:"description" binding:"required"`
+		Preconditions  *string                  `json:"preconditions"`
 		TestSteps      []map[string]interface{} `json:"test_steps" binding:"required"`
-		ExpectedResult string                 `json:"expected_result" binding:"required"`
-		Priority       string                 `json:"priority"`
-		Category       *string                `json:"category"`
+		ExpectedResult string                   `json:"expected_result" binding:"required"`
+		Priority       string                   `json:"priority"`
+		Category       *string                  `json:"category"`
 	}
 
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -869,9 +895,9 @@ func (h *UATHandler) CreateTestCase(c *gin.Context) {
 		Success: true,
 		Message: "Test case created successfully",
 		Data: map[string]interface{}{
-			"id":                testCaseID,
-			"uat_session_id":    sessionUUID,
-			"test_case_number":  req.TestCaseNumber,
+			"id":               testCaseID,
+			"uat_session_id":   sessionUUID,
+			"test_case_number": req.TestCaseNumber,
 			"title":            req.Title,
 			"description":      req.Description,
 			"preconditions":    req.Preconditions,
@@ -934,11 +960,11 @@ func (h *UATHandler) UpdateTestCase(c *gin.Context) {
 	}
 
 	var req struct {
-		Title          *string                  `json:"title"`
-		Description    *string                  `json:"description"`
-		Status         *string                  `json:"status"`
-		ActualResult   *string                  `json:"actual_result"`
-		Notes          *string                  `json:"notes"`
+		Title        *string `json:"title"`
+		Description  *string `json:"description"`
+		Status       *string `json:"status"`
+		ActualResult *string `json:"actual_result"`
+		Notes        *string `json:"notes"`
 	}
 
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -1024,7 +1050,7 @@ func (h *UATHandler) UpdateTestCase(c *gin.Context) {
 
 	query := fmt.Sprintf("UPDATE uat_test_cases SET %s WHERE id = $%d RETURNING id",
 		fmt.Sprintf("%s", setParts[0]), argCount)
-	
+
 	for i := 1; i < len(setParts); i++ {
 		query = fmt.Sprintf("%s, %s", query[:len(query)-len(fmt.Sprintf(" WHERE id = $%d RETURNING id", argCount))], setParts[i]) + fmt.Sprintf(" WHERE id = $%d RETURNING id", argCount)
 	}
@@ -1069,7 +1095,7 @@ func (h *UATHandler) DeleteTestCase(c *gin.Context) {
 			JOIN roles r ON ur.role_id = r.id 
 			WHERE ur.user_id = $1 AND r.code = 'qa'
 		)`, userID).Scan(&hasQARole)
-	
+
 	if err != nil || !hasQARole {
 		c.JSON(http.StatusForbidden, models.APIResponse{
 			Success: false,

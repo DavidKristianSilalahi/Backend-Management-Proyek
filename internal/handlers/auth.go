@@ -9,7 +9,7 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
-	
+
 	"rfc-uat-management/internal/config"
 	"rfc-uat-management/internal/database"
 	"rfc-uat-management/internal/models"
@@ -63,13 +63,13 @@ func (h *AuthHandler) Login(c *gin.Context) {
 		FROM users 
 		WHERE username = $1 AND is_active = true
 	`
-	
+
 	err := h.db.QueryRow(query, req.Username).Scan(
 		&user.ID, &user.Username, &user.Email, &user.PasswordHash,
 		&user.FullName, &user.Phone, &user.DepartmentID, &user.EmployeeID,
 		&user.IsActive, &user.LastLogin, &user.CreatedAt, &user.UpdatedAt,
 	)
-	
+
 	if err != nil {
 		if err == sql.ErrNoRows {
 			c.JSON(http.StatusUnauthorized, gin.H{
@@ -156,7 +156,7 @@ func (h *AuthHandler) Login(c *gin.Context) {
 func (h *AuthHandler) Logout(c *gin.Context) {
 	// For JWT-based auth, logout is typically handled client-side
 	// You might want to implement token blacklisting here
-	
+
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "Logout successful",
@@ -198,13 +198,13 @@ func (h *AuthHandler) RefreshToken(c *gin.Context) {
 		FROM users 
 		WHERE id = $1 AND is_active = true
 	`
-	
+
 	err = h.db.QueryRow(query, userID).Scan(
 		&user.ID, &user.Username, &user.Email, &user.FullName, &user.Phone,
 		&user.DepartmentID, &user.EmployeeID, &user.IsActive, &user.LastLogin,
 		&user.CreatedAt, &user.UpdatedAt,
 	)
-	
+
 	if err != nil {
 		c.JSON(http.StatusUnauthorized, gin.H{
 			"success": false,
@@ -254,7 +254,7 @@ func (h *AuthHandler) getUserRoles(userID uuid.UUID) ([]string, error) {
 		JOIN user_roles ur ON r.id = ur.role_id
 		WHERE ur.user_id = $1 AND ur.is_active = true
 	`
-	
+
 	rows, err := h.db.Query(query, userID)
 	if err != nil {
 		return nil, err
@@ -275,7 +275,7 @@ func (h *AuthHandler) getUserRoles(userID uuid.UUID) ([]string, error) {
 
 func (h *AuthHandler) generateToken(user models.User, roles []string) (string, time.Time, error) {
 	expiresAt := time.Now().Add(h.config.JWT.Expiry)
-	
+
 	claims := utils.JWTClaims{
 		UserID:   user.ID,
 		Username: user.Username,
@@ -292,13 +292,13 @@ func (h *AuthHandler) generateToken(user models.User, roles []string) (string, t
 
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	tokenString, err := token.SignedString([]byte(h.config.JWT.Secret))
-	
+
 	return tokenString, expiresAt, err
 }
 
 func (h *AuthHandler) generateRefreshToken(userID uuid.UUID) (string, error) {
 	expiresAt := time.Now().Add(h.config.JWT.RefreshExpiry)
-	
+
 	claims := jwt.RegisteredClaims{
 		ExpiresAt: jwt.NewNumericDate(expiresAt),
 		IssuedAt:  jwt.NewNumericDate(time.Now()),

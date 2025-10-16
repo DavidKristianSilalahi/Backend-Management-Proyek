@@ -3,10 +3,11 @@ package main
 import (
 	"log"
 	"net/http"
+	"time"
 
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
-	
+
 	"rfc-uat-management/internal/config"
 	"rfc-uat-management/internal/database"
 	"rfc-uat-management/internal/handlers"
@@ -56,8 +57,12 @@ func main() {
 	corsConfig.AllowMethods = []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"}
 	router.Use(cors.New(corsConfig))
 
-	// Initialize handlers
+	// Initialize handlers (includes WebSocket initialization)
 	h := handlers.NewHandlers(db, cfg)
+
+	// Start dashboard broadcaster (every 30 seconds)
+	h.DashboardBroadcaster.Start(30 * time.Second)
+	defer h.DashboardBroadcaster.Stop()
 
 	// Setup routes
 	routes.SetupRoutes(router, h, cfg)
@@ -72,7 +77,7 @@ func main() {
 			return
 		}
 		c.JSON(http.StatusOK, gin.H{
-			"status": "healthy",
+			"status":  "healthy",
 			"service": "RFC UAT Management System",
 			"version": "1.0.0",
 		})
